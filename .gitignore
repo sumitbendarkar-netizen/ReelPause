@@ -1,0 +1,12 @@
+build/
+site/
+dist/
+node_modules/
+__pycache__/
+*.jks
+*.keystore
+*.apk
+*.zip
+.venv/
+.env
+.DS_Store
