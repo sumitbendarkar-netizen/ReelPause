@@ -1,0 +1,6 @@
+<resources>
+<string name="why">Counts scroll events from selected apps to suggest breaks. It cannot retrieve window contents and does not perform gestures. Scroll counts and estimated sessions stay on this phone. Disable at any time in Accessibility settings.</string>
+<style name="App" parent="android:style/Theme.Material.Light.NoActionBar">
+<item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#F7F8F3</item>
+<item name="android:navigationBarColor">#133E32</item><item name="android:fontFamily">sans</item>
+</style></resources>

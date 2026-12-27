@@ -1,0 +1,5 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+ android:accessibilityEventTypes="typeViewScrolled" android:accessibilityFeedbackType="feedbackGeneric"
+ android:packageNames="com.instagram.android,com.google.android.youtube,com.zhiliaoapp.musically"
+ android:notificationTimeout="120" android:canRetrieveWindowContent="false" android:canPerformGestures="false"
+ android:isAccessibilityTool="false" android:description="@string/why"/>
