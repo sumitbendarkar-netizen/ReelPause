@@ -1,0 +1,10 @@
+{
+ "manifest_version":3, "name":"ReelPause", "version":"1.0.0",
+ "description":"A local scrolling timer and optional break prompts for Reels, Shorts and TikTok.",
+ "icons":{"192":"icon192.png"},
+ "action":{"default_title":"Open ReelPause"},
+ "permissions":["storage"],
+ "background":{"service_worker":"worker.js"},
+ "options_page":"index.html",
+ "content_scripts":[{"matches":["https://www.youtube.com/*","https://www.instagram.com/*","https://www.tiktok.com/*"],"js":["model.js","engine.js","detect.js"]}]
+}

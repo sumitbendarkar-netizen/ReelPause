@@ -1,0 +1,56 @@
+name: Test and publish ReelPause
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "shared/**", "extension/**", "ml/**", "downloads/**", "tests/**", "scripts/build.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reelpause-pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the shared forecast and routing logic
+        run: |
+          node --test tests/engine.test.js
+          python tests/parity.py
+          python scripts/build.py
+          test -s site/ReelPause.apk
+          test -s site/ReelPause-extension.zip
+      - name: Check the web app and extension
+        run: |
+          pip install playwright==1.56.0
+          python -m playwright install --no-shell chromium
+          python -m http.server 3973 --bind 127.0.0.1 -d site &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw: print(pw.chromium.executable_path)')" python tests/Browser.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

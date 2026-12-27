@@ -86,7 +86,11 @@ if (base / "extension/manifest.json").exists():
         dist / "ReelPause-extension.zip", "w", compression=zipfile.ZIP_DEFLATED
     ) as z:
         for p in sorted(ext.iterdir()):
-            z.write(p, p.name)
+            z.writestr(
+                zipfile.ZipInfo(p.name),
+                p.read_bytes(),
+                compress_type=zipfile.ZIP_DEFLATED,
+            )
 for name in ["ReelPause.apk", "ReelPause-extension.zip"]:
     for src in [base / "downloads" / name, dist / name]:
         if src.is_file():
