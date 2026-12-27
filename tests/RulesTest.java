@@ -57,6 +57,9 @@ final class RulesTest {
     p = make(3);
     p.change("mask", 1, t);
     p.change("budget", 60, t + m);
+    Plan restored = new Plan();
+    restored.map.putAll(p.map);
+    p = restored;
     p.pending(t + Plan.DAY);
     check(p.rule("mask") == 3 && p.rule("budget") == 30, "late edit restarts delay");
     p.pending(t + Plan.DAY + m);

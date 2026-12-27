@@ -36,7 +36,7 @@ abstract class Insights extends Controls {
     for (int days : new int[] {1, 7, 30})
       button(
           tabs,
-          days == 1 ? "Today" : days + " days",
+          days == 1 ? "1 day" : days + " days",
           span == days,
           () -> {
             span = days;
