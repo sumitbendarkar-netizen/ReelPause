@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb install -r dist/ReelPause.apk
+adb install -r dist/ScrollBloom.apk
 adb shell am start -W -n app.reelpause/.Home
 sleep 12
 adb exec-out screencap -p > build/launch.png
@@ -10,3 +10,4 @@ adb pull /sdcard/rp.xml build/launch.xml
 adb shell pidof app.reelpause
 grep -Eiq 'Your daily balance|Start timer|Weekly activity' build/launch.xml
 
+python tests/android_ui.py

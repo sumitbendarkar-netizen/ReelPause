@@ -2,7 +2,7 @@ name: Android build and launch
 on:
   push:
     branches: [main]
-    paths: ["android/**", "scripts/android.sh", "scripts/build.py", "web/**", "shared/**", ".github/workflows/android.yml", "tests/launch.sh"]
+    paths: ["android/**", "scripts/android.sh", "shared/**", ".github/workflows/android.yml", "tests/launch.sh", "tests/rules.sh", "tests/RulesTest.java", "tests/android_ui.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,8 @@ jobs:
       - name: Compile and verify the test APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          python scripts/build.py
+          bash tests/rules.sh
+          python tests/parity.py
           bash scripts/android.sh
       - name: Allow the runner to use KVM
         run: |

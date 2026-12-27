@@ -1,11 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.reelpause" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.reelpause" android:versionCode="2" android:versionName="2.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
- <application android:label="ReelPause" android:allowBackup="false" android:icon="@drawable/mark" android:usesCleartextTraffic="false" android:theme="@style/App">
-  <activity android:name=".Home" android:exported="true" android:launchMode="singleTop">
+ <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+ <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
+ <application android:label="ScrollBloom" android:allowBackup="false" android:icon="@drawable/mark" android:usesCleartextTraffic="false" android:theme="@style/App">
+  <activity android:name=".Home" android:exported="true" android:launchMode="singleTask">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
-  <service android:name=".ScrollService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="ReelPause scroll reminders">
+  <activity android:name=".Gate" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:taskAffinity="app.reelpause.pause"/>
+  <receiver android:name=".EndTimer" android:exported="false"/>
+  <receiver android:name=".BloomWidget" android:exported="false">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+  </receiver>
+  <service android:name=".ScrollService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="ScrollBloom limits">
    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
    <meta-data android:name="android.accessibilityservice" android:resource="@xml/scroll_config"/>
   </service>

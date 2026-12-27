@@ -1,6 +1,7 @@
 <resources>
-<string name="why">Counts scroll events from selected apps to suggest breaks. It cannot retrieve window contents and does not perform gestures. Scroll counts and estimated sessions stay on this phone. Disable at any time in Accessibility settings.</string>
+<string name="why">When you activate protection, ScrollBloom uses app changes and scroll timing to measure selected apps, ask your intention and display a pause screen when a limit applies. Other app names are discarded. No screen contents or network connection. Turn off at any time in Accessibility.</string>
 <style name="App" parent="android:style/Theme.Material.Light.NoActionBar">
 <item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#F7F8F3</item>
 <item name="android:navigationBarColor">#133E32</item><item name="android:fontFamily">sans</item>
+<item name="android:colorAccent">#17694B</item>
 </style></resources>
