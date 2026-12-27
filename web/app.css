@@ -1002,3 +1002,106 @@ body:has(dialog[open]) {
 .preview:active {
   transform: translate(-44%, -47%);
 }
+
+.focusgrid {
+  grid-template-columns: 1fr 1.15fr;
+}
+.forest {
+  background:
+    linear-gradient(#f5fbe7d9, #f0fae699),
+    url(lake.svg) 85% 48% / cover;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding-block: 40px;
+}
+.forest p {
+  max-width: 320px;
+  color: #2e5843;
+}
+.forest button {
+  margin-top: 15px;
+}
+.plant {
+  position: relative;
+  margin: 20px 0 35px;
+}
+.plant img {
+  width: 85px;
+  height: 85px;
+  box-shadow:
+    0 0 0 13px #eaf3d2,
+    0 0 0 24px #f8fbe777;
+  border-radius: 24px;
+}
+.task {
+  width: 100%;
+  font-size: 15px;
+}
+.task span + span {
+  font-size: 13px;
+  color: var(--mut);
+}
+.task:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.summaryRules {
+  margin-top: 15px;
+}
+.blossoms {
+  position: absolute;
+  top: 98px;
+  left: -45px;
+  right: -45px;
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.blossoms span {
+  width: 11px;
+  height: 12px;
+  background: #f39664;
+  border: 1px solid #d57144;
+  border-radius: 70% 20%;
+}
+.focusmsg {
+  width: 100%;
+  border-radius: 14px;
+  background: #174a37;
+  color: white;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+.focusmsg:hover {
+  background: #235f49;
+  color: white;
+}
+@media (max-width: 850px) {
+  nav button {
+    padding: 9px 10px;
+  }
+}
+@media (max-width: 760px) {
+  .focusgrid {
+    grid-template-columns: 1fr;
+  }
+  .forest {
+    min-height: 290px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 10px 4px;
+  }
+  .logo {
+    font-size: 19px;
+  }
+}
+@media (max-width: 455px) {
+  nav button .ico,
+  nav button svg {
+    display: none;
+  }
+}

@@ -1,6 +1,7 @@
 // This script never reads page text, media or account data.
 (() => {
-  let config,
+  let focusing = false,
+    config,
     entry,
     times = [],
     last = 0,
@@ -30,6 +31,7 @@
     chrome.runtime.sendMessage({ kind: "record", row }).catch(() => {});
   }
   function dismiss() {
+    focusing = false;
     overlay?.remove();
     overlay = null;
     clearInterval(breakTick);
@@ -56,7 +58,7 @@
  h2{font-size:25px;margin:10px 0}b{font-size:13px;letter-spacing:1px}
  button{color:white;border:0;border-radius:40px;background:#16543e;padding:14px 20px;font:bold 15px system-ui;cursor:pointer}
  button:last-child{color:#16543e;background:none}p{margin:18px 0}</style>
- <section role="dialog" aria-label="ReelPause break reminder"><b>REELPAUSE</b><h2>${copy[reason]}</h2><p>Would you like a short breathing break?</p><button id="rest">Take ${config.rest} seconds</button> <button id="later">Later</button></section>`;
+ <section role="dialog" aria-label="ScrollBloom break reminder"><b>SCROLLBLOOM</b><h2>${copy[reason]}</h2><p>Would you like a short breathing break?</p><button id="rest">Take ${config.rest} seconds</button> <button id="later">Later</button></section>`;
     document.documentElement.append(host);
     root.querySelector("#later").onclick = dismiss;
     root.querySelector("#rest").onclick = () => {
@@ -92,9 +94,26 @@
     };
     root.querySelector("#rest").focus();
   }
+  function enforceFocus() {
+    if (!active() || !config?.focusUntil || config.focusUntil <= now()) {
+      if (focusing) dismiss();
+      return false;
+    }
+    if (!focusing) {
+      reset();
+      focusing = true;
+      overlay = document.createElement("div");
+      overlay.style.cssText =
+        "all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;background:#103c30!important";
+      const root = overlay.attachShadow({ mode: "closed" });
+      root.innerHTML = `<div style="max-width:340px;font:17px/1.6 system-ui;color:#e2f8cd;text-align:center"><strong>ScrollBloom</strong><h1>Focus in progress</h1><p>This short-video feed is paused until ${new Date(config.focusUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Return to the extension dashboard to manage the timer.</p></div>`;
+      document.documentElement.append(overlay);
+    }
+    return true;
+  }
   function signal() {
     let site = active();
-    if (!site || overlay) return;
+    if (!site || enforceFocus() || overlay) return;
     const t = now();
     if (t - last < 800) return;
     if (!entry || entry.source !== site || t - last > 45000) {
@@ -153,7 +172,7 @@
   document.addEventListener(
     "keydown",
     (e) => {
-      if (overlay && e.key === "Escape") {
+      if (overlay && !focusing && e.key === "Escape") {
         dismiss();
         return;
       }
@@ -178,6 +197,7 @@
   });
   setInterval(() => {
     const page = location.pathname;
+    if (enforceFocus()) return;
     if (!RP.siteFor(location.hostname, page)) {
       if (entry || overlay) reset();
       prev = "";

@@ -83,7 +83,7 @@ if (base / "extension/manifest.json").exists():
     for file in (base / "extension").iterdir():
         shutil.copy(file, ext / file.name)
     with zipfile.ZipFile(
-        dist / "ReelPause-extension.zip", "w", compression=zipfile.ZIP_DEFLATED
+        dist / "ScrollBloom-extension.zip", "w", compression=zipfile.ZIP_DEFLATED
     ) as z:
         for p in sorted(ext.iterdir()):
             z.writestr(
@@ -91,10 +91,16 @@ if (base / "extension/manifest.json").exists():
                 p.read_bytes(),
                 compress_type=zipfile.ZIP_DEFLATED,
             )
-for name in ["ReelPause.apk", "ReelPause-extension.zip"]:
+for name in ["ScrollBloom.apk", "ScrollBloom-extension.zip"]:
     for src in [base / "downloads" / name, dist / name]:
         if src.is_file():
             shutil.copy(src, site / name)
+
+
+# Preserve existing direct download links and published guide links.
+for name in ["ScrollBloom.apk", "ScrollBloom-extension.zip"]:
+    if (site / name).exists():
+        shutil.copy(site / name, site / name.replace("ScrollBloom", "ReelPause"))
 
 
 def data(file, kind):
@@ -124,7 +130,7 @@ for f in ["mark.svg", "lake.svg", "icon192.png"]:
     html = html.replace(
         f, data(f, "image/png" if f.endswith("png") else "image/svg+xml")
     )
-for name in ["ReelPause.apk", "ReelPause-extension.zip"]:
+for name in ["ScrollBloom.apk", "ScrollBloom-extension.zip"]:
     html = html.replace(
         'href="' + name + '"',
         'href="https://sumitbendarkar-netizen.github.io/ReelPause/' + name + '"',
@@ -135,5 +141,5 @@ html += (
     + (app / "Lucide-LICENSE.txt").read_text()
     + "-->"
 )
-(dist / "ReelPause.html").write_text(html)
+(dist / "ScrollBloom.html").write_text(html)
 print("Built web, standalone and Android assets", version)

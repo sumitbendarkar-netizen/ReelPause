@@ -32,6 +32,13 @@ def test_ui(b, width):
         p.screenshot(path=shots / f"{width}-{name}.png", full_page=full)
 
     shot("home", True)
+    p.locator('nav [data-go="garden"]').click()
+    shot("garden", True)
+    click("grow")
+    assert p.locator("#focusClock").is_visible()
+    p.clock.fast_forward(1801000)
+    assert "30 min today" in p.inner_text("main")
+    p.locator('nav [data-go="home"]').click()
     click("sample")
     shot("sample", True)
     assert "fictional" in p.inner_text("#chart")
@@ -63,7 +70,7 @@ def test_ui(b, width):
     with p.expect_download() as dl:
         click("export")
     records = json.loads(dl.value.path().read_text())["sessions"]
-    assert sorted(r["seconds"] for r in records) == [10, 60]
+    assert sorted(r["seconds"] for r in records) == [10, 60, 1800]
     p.locator("nav [data-go=settings]").click()
     click("erase")
     click("confirm")
@@ -100,7 +107,7 @@ def test_extension(pw, profile):
         lambda r: r.fulfill(
             status=200,
             content_type="text/html",
-            body="<html><body>ReelPause test fixture</body></html>",
+            body="<html><body>ScrollBloom test fixture</body></html>",
         ),
     )
     page.goto("https://www.youtube.com/watch")
@@ -126,6 +133,18 @@ def test_extension(pw, profile):
     assert "fixture" not in json.dumps(rows)
     page.screenshot(path=shots / "prompt.png")
     page.keyboard.press("Escape")
+    worker.evaluate(
+        "async()=>chrome.storage.local.set({config:{enabled:true,focusUntil:Date.now()+60000}})"
+    )
+    page.wait_for_timeout(1500)
+    assert page.locator("html > div").count() == 1
+    page.keyboard.press("Escape")
+    assert page.locator("html > div").count() == 1
+    worker.evaluate(
+        "async()=>chrome.storage.local.set({config:{enabled:true,focusUntil:0}})"
+    )
+    page.wait_for_timeout(1500)
+    assert page.locator("html > div").count() == 0
     ctx.close()
 
 

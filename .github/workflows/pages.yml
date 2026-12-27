@@ -1,8 +1,8 @@
-name: Test and publish ReelPause
+name: Test and publish ScrollBloom
 on:
   push:
     branches: [main]
-    paths: ["web/**", "shared/**", "extension/**", "ml/**", "downloads/**", "tests/**", "scripts/build.py", ".github/workflows/pages.yml"]
+    paths: ["web/**", "shared/**", "extension/**", "ml/**", "downloads/**", "tests/Browser.py", "tests/engine.test.js", "tests/parity.py", "scripts/build.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,8 +28,8 @@ jobs:
           node --test tests/engine.test.js
           python tests/parity.py
           python scripts/build.py
-          test -s site/ReelPause.apk
-          test -s site/ReelPause-extension.zip
+          test -s site/ScrollBloom.apk
+          test -s site/ScrollBloom-extension.zip
       - name: Check the web app and extension
         run: |
           pip install playwright==1.56.0

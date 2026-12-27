@@ -1,8 +1,8 @@
 {
- "manifest_version":3, "name":"ReelPause", "version":"1.0.0",
+ "manifest_version":3, "name":"ScrollBloom", "version":"2.0.0",
  "description":"A local scrolling timer and optional break prompts for Reels, Shorts and TikTok.",
  "icons":{"192":"icon192.png"},
- "action":{"default_title":"Open ReelPause"},
+ "action":{"default_title":"Open ScrollBloom"},
  "permissions":["storage"],
  "background":{"service_worker":"worker.js"},
  "options_page":"index.html",

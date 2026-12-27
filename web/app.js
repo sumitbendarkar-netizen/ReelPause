@@ -2,9 +2,7 @@
 const $ = (id) => document.getElementById(id),
   main = $("main"),
   modal = $("dialog");
-const native = !!window.Native,
-  ext = location.protocol === "chrome-extension:";
-const apps = ["Instagram", "YouTube", "TikTok"];
+const ext = location.protocol === "chrome-extension:";
 const ico = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const btn = (id, title, icon = "", cls = "primary") =>
@@ -41,6 +39,7 @@ let saved = load(),
   historyRows = RP.retain(saved.rows || []),
   timer = saved.timer || null,
   rest = saved.rest || null,
+  gardenTimer = saved.gardenTimer || null,
   device = {},
   page = "home",
   demo = null,
@@ -49,6 +48,7 @@ let saved = load(),
   activeDialog = "";
 const navItems = [
   ["home", "Today", "Sun"],
+  ["garden", "Focus", "Leaf"],
   ["activity", "Activity", "ChartColumn"],
   ["settings", "Settings", "Settings2"],
 ];
@@ -63,13 +63,16 @@ function persist() {
   try {
     localStorage.setItem(
       "reelpause.v1",
-      JSON.stringify({ rows: historyRows, settings, timer, rest }),
+      JSON.stringify({ rows: historyRows, settings, timer, rest, gardenTimer }),
     );
   } catch {
     notify("Storage is unavailable. Changes may be lost.");
   }
-  const config = { ...settings, suspend: rest?.end || timer?.end || 0 };
-  if (native) Native.save(JSON.stringify(config));
+  const config = {
+    ...settings,
+    focusUntil: gardenTimer?.end || 0,
+    suspend: rest?.end || timer?.end || 0,
+  };
   if (ext) chrome.storage.local.set({ config });
 }
 function log(row) {
@@ -84,21 +87,55 @@ function draw() {
         `<button data-go="${k}" class="${page === k ? "on" : ""}" ${page === k ? 'aria-current="page"' : ""}>${ico(icon)}${t}</button>`,
     )
     .join("");
-  $("device").innerHTML = native
-    ? btn(
-        "setup",
-        device.connected ? "Tracking setup" : "Enable tracking",
-        "Smartphone",
-        "pill",
-      )
-    : ext
-      ? btn("setup", "Extension", "ShieldCheck", "pill")
-      : btn("get", "Get the app", "Download", "pill");
+  $("device").innerHTML = ext
+    ? btn("setup", "Extension", "ShieldCheck", "pill")
+    : btn("get", "Get the app", "Download", "pill");
   $("privacy").innerHTML =
     ico("LockKeyhole", 15) + " &nbsp; Your data stays on this device";
-  if (page === "home") home();
+  if (page === "garden") garden();
+  else if (page === "home") home();
   else if (page === "activity") activityPage();
   else settingsPage();
+}
+const goals = [
+  ["Study", 30],
+  ["Coding", 30],
+  ["Reading", 20],
+  ["Pomodoro", 25],
+  ["Deep work", 60],
+  ["Exam", 90],
+];
+function garden() {
+  const minutes = Math.floor(
+    sum(
+      all().filter((r) => r.focus && day(r.at) === day(Date.now())),
+      "seconds",
+    ) / 60,
+  );
+  main.innerHTML = `<div class="heading"><div><h1>Focus garden</h1><p>Choose a single task and give it your attention.</p></div><span class="chip">${minutes} min today</span></div>
+ <div class="columns focusgrid"><section class="card forest"><div class="plant"><img src="mark.svg" width="60" alt=""><div class="blossoms">${Array.from({ length: Math.min(12, Math.floor(minutes / 8)) }, () => "<span></span>").join("")}</div></div>
+ <h2>${gardenTimer ? txt(gardenTimer.task) : "Time to grow"}</h2>
+ ${gardenTimer ? `<div class="timer" id="focusClock">${clock(Math.max(0, (gardenTimer.end - Date.now()) / 1000))}</div><p>Until ${new Date(gardenTimer.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>${btn("endfocus", "End early", "Pause", "secondary")}` : "<p>Each eight minutes of completed focus adds a blossom to your garden today.</p>"}
+ </section><section class="card"><h2>Focus sessions</h2>
+ ${goals.map(([name, mins], i) => `<button class="row task" data-do="grow" data-i="${i}" ${gardenTimer ? "disabled" : ""}><span class="flex">${ico(i === 2 ? "BookOpen" : "Clock3")} ${name}</span><span>${mins} min ${ico("ChevronRight", 15)}</span></button>`).join("")}</section></div>
+ <section class="card list"><div class="split"><h2>Extreme mode on Android</h2>${btn("get", "Get the app", "Smartphone", "pill")}</div><p>${ext ? "During a focus timer, the extension pauses supported short-video routes." : "This browser timer keeps track of your focus time."} The Android version enforces limits for the apps you choose.</p><div class="range split summaryRules"><div>Daily allowance <b>30 min</b></div><div>Openings <b>5</b></div><div>Session <b>5 min or 15 signals</b></div><div>Cooldown <b>30 min</b></div></div></section>`;
+}
+function tickGarden() {
+  if (!gardenTimer) return;
+  const left = gardenTimer.end - Date.now();
+  if (left <= 0) {
+    const { at, end, task } = gardenTimer;
+    gardenTimer = null;
+    log({
+      at,
+      seconds: Math.round((end - at) / 1000),
+      focus: true,
+      source: task,
+    });
+    draw();
+    notify("Focus complete · Your garden grew");
+  } else if ($("focusClock"))
+    $("focusClock").textContent = clock(Math.ceil(left / 1000));
 }
 function hero(total) {
   const pct = Math.min(100, (total / (settings.goal * 60)) * 100);
@@ -111,14 +148,14 @@ function hero(total) {
 }
 function home() {
   let today = all().filter(
-    (row) => day(row.at) === day(Date.now()) && !row.break,
+    (row) => day(row.at) === day(Date.now()) && !row.break && !row.focus,
   );
   const total =
     sum(today, "seconds") +
     (timer ? Math.floor((Date.now() - timer.at) / 1000) : 0);
-  main.innerHTML = `<div class="heading"><h1>Your daily balance</h1><span class="date">${ico("CalendarDays", 16)}<span>${stamp(Date.now(), { weekday: "long" })}, </span>${stamp(Date.now(), { day: "numeric", month: "long", year: "numeric" })}</span></div>
+  main.innerHTML = `${gardenTimer ? `<button class="focusmsg" data-go="garden">${ico("Leaf")}Focus in progress · ${txt(gardenTimer.task)} ${ico("ArrowRight")}</button>` : ""}<div class="heading"><h1>Your daily balance</h1><span class="date">${ico("CalendarDays", 16)}<span>${stamp(Date.now(), { weekday: "long" })}, </span>${stamp(Date.now(), { day: "numeric", month: "long", year: "numeric" })}</span></div>
  ${hero(total)}<div class="columns"><section class="card" id="chart"></section>
- <section class="card detector"><div class="split"><h2>Scroll detector</h2><span class="chip">${native ? (device.connected && apps.some((a) => settings[a]) ? "Enabled" : "Off") : ext ? (settings.enabled ? "Enabled" : "Off") : "Practice"}</span></div>
+ <section class="card detector"><div class="split"><h2>Scroll detector</h2><span class="chip">${ext ? (settings.enabled ? "Enabled" : "Off") : "Practice"}</span></div>
  <div class="scene"><svg viewBox="0 0 320 128" aria-hidden="true">
  <ellipse cx="158" cy="113" rx="101" ry="8" fill="#f4ecd6"/>
  <circle cx="161" cy="65" r="56" fill="#f9e9b8"/><path d="M47 81C44 37 109 43 147 74S269 92 281 45" fill="none" stroke="#e1bc69" stroke-width="1.4" stroke-dasharray="5 5"/>
@@ -128,7 +165,7 @@ function home() {
  <path d="M82 87l43 25-15-46m96 46l40-28" stroke="#d4edbc" stroke-width="2" fill="none"/><circle cx="207" cy="0" r="25" fill="#225842" transform="translate(0 70)"/>
  <path d="M201 62v16m12-16v16" stroke="#faf5da" stroke-width="5" stroke-linecap="round"/>
  <path d="M242 16l4 11 10 4-10 3-4 11-3-11-10-3 10-4zM81 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#edaf3a"/></svg></div>
- <h3>Catch a scrolling streak</h3><p>Swipe through the practice feed to see when ReelPause suggests a break.</p>
+ <h3>Catch a scrolling streak</h3><p>Swipe through the practice feed to see when ScrollBloom suggests a break.</p>
  <button class="link" data-do="practice">Try the detector ${ico("ArrowRight")}</button></section></div>
  <section class="card list"><div class="split"><h2>Recent activity</h2><button class="link" data-go="activity">View all ${ico("ArrowRight", 16)}</button></div>${records(all().slice(0, 3))}</section>`;
   chart();
@@ -141,7 +178,7 @@ function chart() {
     sample
       ? [1100, 680, 1440, 1990, 1170, 810, 530][i]
       : sum(
-          rows.filter((r) => day(r.at) === day(d) && !r.break),
+          rows.filter((r) => day(r.at) === day(d) && !r.break && !r.focus),
           "seconds",
         ),
   );
@@ -153,7 +190,7 @@ function chart() {
  <div class="chart">${[0, 1, 2, 3].map((i) => `<div class="gridline" style="bottom:${(100 * i) / 3}%"><span>${(i * ceil) / 3}m</span></div>`).join("")}
  ${days.map((d, i) => `<button class="day" aria-label="${day(d)} ${length(times[i])}" data-do="bar"><span class="stick" style="height:${(100 * times[i]) / (60 * ceil)}%"></span><span class="caption">${stamp(d, { weekday: "short" })}</span><span class="figure">${length(times[i])}</span></button>`).join("")}${!sample && !times.some(Boolean) ? btn("sample", "Preview a sample week", "ChartLine", "pill preview") : ""}</div>
  <div class="range split"><div>${ico("Clock3", 16)}Daily avg <b>${length(Math.round(times.reduce((a, b) => a + b, 0) / 7))}</b></div>
- <div>${ico("Activity", 16)}Sessions <b>${sample ? 19 : recent.filter((t) => !t.break).length}</b></div>
+ <div>${ico("Activity", 16)}Sessions <b>${sample ? 19 : recent.filter((t) => !t.break && !t.focus).length}</b></div>
  <div>${ico("Wind", 16)}Breaks <b>${sample ? 8 : recent.filter((t) => t.break).length}</b></div></div>
  ${sample ? '<div class="tip">Sample week uses fictional activity. Your own records are unchanged.</div>' : ""}`;
   $("range").onchange = (e) => {
@@ -169,13 +206,13 @@ function records(rows) {
       (
         r,
       ) => `<div class="row"><div class="flex"><div class="mark ${r.break ? "yellow" : ""}">${ico(r.break ? "Wind" : r.source === "Manual timer" ? "Clock3" : "Activity")}</div><div><h3>${txt(r.source)}</h3><small>${stamp(r.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${r.events ? " · " + Number(r.events) + " scroll signals" : ""}</small></div></div>
- <div class="right"><b>${length(r.seconds)}</b><small>${r.break ? "Completed" : r.prompts ? Number(r.prompts) + " reminder" + (r.prompts === 1 ? "" : "s") : "Session"}</small></div></div>`,
+ <div class="right"><b>${length(r.seconds)}</b><small>${r.break || r.focus ? "Completed" : r.prompts ? Number(r.prompts) + " reminder" + (r.prompts === 1 ? "" : "s") : "Session"}</small></div></div>`,
     )
     .join("");
 }
 function activityPage() {
   const rows = all(),
-    scroll = rows.filter((t) => !t.break);
+    scroll = rows.filter((t) => !t.break && !t.focus);
   main.innerHTML = `<div class="heading"><div><h1>Activity</h1><p>Up to 30 days of local history</p></div>${btn("export", "Export", "Download", "pill")}</div>
  <section class="card"><div class="split"><div><small>Total scroll time</small><h2>${length(sum(scroll, "seconds"))}</h2></div>
  <div><small>Reminders</small><h2>${sum(scroll, "prompts")}</h2></div><div><small>Breaks</small><h2>${rows.filter((r) => r.break).length}</h2></div></div>
@@ -191,17 +228,15 @@ function settingsPage() {
  <div class="opts"><section><div class="card"><h2>Goals and reminders</h2>${pick("goal", "Daily scroll goal", [5, 10, 15, 20, 30, 45, 60, 90, 120], "min")}${pick("limit", "Session limit", [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], "min")}${pick("rest", "Breathing break", [10, 30, 60, 120], "sec")}
  ${toggle("early", "Early reminders", "Use rapid scroll detection and a local forecast before the time limit.")}
  <div class="tip">The daily goal is a progress indicator. New timers use the session limit. Breaks are always optional.</div></div></section>
- <section><div class="card"><h2>${native ? "Android tracking" : ext ? "Browser tracking" : "Automatic tracking"}</h2>
+ <section><div class="card"><h2>${ext ? "Browser tracking" : "Automatic tracking"}</h2>
  ${
-   native
-     ? `<p>Scroll events can include other feeds in these apps. Select only the ones you want counted.</p>${apps.map((a) => toggle(a, a, "Estimate time between scrolls")).join("")}<div class="actions">${btn("setup", "Permissions", "ShieldCheck", "pill")}</div>`
-     : ext
-       ? toggle(
-           "enabled",
-           "Track short-video sites",
-           "Count scroll signals on Instagram Reels, YouTube Shorts and TikTok in this browser.",
-         )
-       : `<p>Web timers track time you start manually. For automatic scroll detection, get the Android APK or the desktop extension.</p><div class="actions">${btn("get", "Get the app", "Download", "pill")}</div>`
+   ext
+     ? toggle(
+         "enabled",
+         "Track short-video sites",
+         "Count scroll signals on Instagram Reels, YouTube Shorts and TikTok in this browser.",
+       )
+     : `<p>Web timers track time you start manually. For automatic scroll detection, get the Android APK or the desktop extension.</p><div class="actions">${btn("get", "Get the app", "Download", "pill")}</div>`
  }</div>
  <div class="card"><h2>Privacy</h2><p>Session summaries stay local. There is no sign-in, analytics or cloud sync. Practice sessions are discarded.</p>
  <div class="actions">${btn("export", "Export data", "Download", "link")}${btn("erase", "Clear history", "Trash2", "link danger")}</div></div></section></div>`;
@@ -221,40 +256,34 @@ function show(id, title, body, cls = "") {
 function getApp() {
   show(
     "get",
-    "Get ReelPause",
-    `<p>Choose how you want to use the detector. Each installation has its own history.</p>
- <a class="row" download href="ReelPause.apk"><span class="mark">${ico("Smartphone")}</span><div>Android test APK<small>Android 8 or later · optional scroll tracking</small></div>${ico("Download")}</a>
- <a class="row" download href="ReelPause-extension.zip"><span class="mark">${ico("Monitor")}</span><div>Chrome or Edge extension<small>Unzip, open the extensions page, enable Developer mode and choose Load unpacked.</small></div>${ico("Download")}</a>
+    "Get ScrollBloom",
+    `<p>For strict app limits, install ScrollBloom 2.0 on Android. The website and desktop extension have their own local history.</p>
+ <a class="row" download href="ScrollBloom.apk"><span class="mark">${ico("Smartphone")}</span><div>Android test APK<small>Android 8+ · Extreme mode, focus tree and rewards</small></div>${ico("Download")}</a>
+ <a class="row" download href="ScrollBloom-extension.zip"><span class="mark">${ico("Monitor")}</span><div>Chrome or Edge extension<small>Unzip, open the extensions page, enable Developer mode and choose Load unpacked.</small></div>${ico("Download")}</a>
  <div class="row"><span class="mark yellow">${ico("Sun")}</span><div><b>Web app</b><small>Use Add to Home Screen in your browser for the timer, practice feed and guided breaks.</small></div></div>
- <div class="tip">The Android test build is signed for sideloading. It works as a timer without any permissions. Some devices restrict Accessibility for sideloaded apps.</div>`,
+ <div class="tip">In the signed Android test build, open Rules, choose your apps and review the permissions. Whole-app limits require Accessibility. Some phones restrict sideloaded apps.</div>`,
   );
 }
 function setup() {
-  if (!native) {
-    page = "settings";
-    draw();
-    return;
-  }
-  show(
-    "permissions",
-    "Set up monitoring",
-    `<p>ReelPause uses Android Accessibility to count scroll events from Instagram, YouTube and TikTok. Only apps you select in Settings are logged. This includes ordinary feeds as well as short videos.</p>
- <p>It reads the app name and event timing. It does not retrieve screen text, watch videos, perform actions or transmit data. Summaries stay on this phone. You can turn it off in Android Accessibility at any time.</p>
- <div class="tip">Selected apps: ${apps.filter((a) => settings[a]).join(", ") || "None"}<br>Accessibility: ${device.connected ? "Enabled" : "Off"} · Notifications: ${device.alerts ? "Allowed" : "Off"}</div>
- <div class="actions">${btn("choices", "Select apps", "Settings2", "pill")}${btn("alerts", "Allow alerts", "Bell", "pill")}${btn("authorize", device.connected ? "Manage Accessibility" : "Agree and open Accessibility", "ShieldCheck")}</div>`,
-  );
+  page = "settings";
+  draw();
 }
 function about() {
   show(
     "about",
-    "How ReelPause works",
+    "How ScrollBloom works",
     `<p>Eight scroll signals in 20 seconds can trigger an early reminder. After 50 seconds, five ten-second counts also feed a small model that estimates whether rapid scrolling will continue for 30 seconds.</p>
  <p>The model learned from simulated sessions. Its score is experimental and cannot diagnose a condition. Your session limit still works when early reminders are off.</p>
- <p>${native ? "Android counts selected app scrolls. A gap over 45 seconds starts a new session." : ext ? "This extension monitors active short-video pages in this browser." : "This website can sense the practice feed only. Start a timer to measure a session yourself. Return here to see the reminder if your browser sleeps."}</p>
+ <p>${ext ? "This extension monitors active short-video pages in this browser." : "This website can sense the practice feed only. Start a timer to measure a session yourself. Return here to see the reminder if your browser sleeps."}</p>
  <div class="actions">${btn("practice", "Try the detector", "Play")}</div>`,
   );
 }
 function showTimer() {
+  if (gardenTimer) {
+    page = "garden";
+    draw();
+    return;
+  }
   if (rest) return showRest();
   if (!timer) {
     const at = Date.now();
@@ -286,6 +315,11 @@ function endTimer(completed = false) {
   else notify("Session saved");
 }
 function showRest() {
+  if (gardenTimer) {
+    page = "garden";
+    draw();
+    return;
+  }
   if (timer) endTimer();
   demo = null;
   if (!rest) {
@@ -303,6 +337,7 @@ function showRest() {
   tick();
 }
 function tick() {
+  tickGarden();
   const now = Date.now(),
     running = rest || timer;
   if (running) {
@@ -364,6 +399,11 @@ const cards = [
   "Just one more?",
 ];
 function practice() {
+  if (gardenTimer) {
+    page = "garden";
+    draw();
+    return;
+  }
   if (rest) return showRest();
   if (timer) return showTimer();
   demo = { at: Date.now(), last: -1000, times: [], quiet: 0 };
@@ -437,23 +477,39 @@ function checkDemo() {
 }
 function exportRows() {
   const content = JSON.stringify({ settings, sessions: all() }, null, 2);
-  if (native) {
-    show(
-      "data",
-      "Your local records",
-      `<p>Select and copy this JSON to save a personal backup.</p><textarea readonly style="width:100%;height:35vh" aria-label="Exported data">${txt(content)}</textarea><div class="actions">${btn("selectall", "Select all")}</div>`,
-    );
-    return;
-  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([content], { type: "application/json" }),
   );
-  a.download = "reelpause-activity.json";
+  a.download = "scrollbloom-activity.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const actions = {
+  grow: (el) => {
+    if (timer || rest || gardenTimer)
+      return notify("Finish your current timer first");
+    const [task, minutes] = goals[Number(el.dataset.i)],
+      at = Date.now();
+    gardenTimer = { at, end: at + minutes * 60000, task };
+    persist();
+    draw();
+  },
+  endfocus: () =>
+    show(
+      "stopfocus",
+      "End focus early?",
+      '<p>This interval will not earn focus minutes.</p><div class="actions">' +
+        btn("finishEarly", "End session") +
+        btn("close", "Keep going", "", "secondary") +
+        "</div>",
+    ),
+  finishEarly: () => {
+    gardenTimer = null;
+    persist();
+    close();
+    draw();
+  },
   sample: () => {
     range = "sample";
     chart();
@@ -474,20 +530,6 @@ const actions = {
     close();
     draw();
   },
-  choices: () => {
-    close();
-    page = "settings";
-    draw();
-  },
-  authorize: () => {
-    close();
-    Native.authorize();
-  },
-  alerts: () => {
-    close();
-    Native.alerts();
-  },
-  selectall: () => document.querySelector("textarea").select(),
   snooze: () => {
     demo.quiet = Date.now() - demo.at + 60000;
     feed();
@@ -507,7 +549,7 @@ const actions = {
   confirm: async () => {
     historyRows = [];
     device.rows = [];
-    if (native) Native.erase();
+
     if (ext) await chrome.storage.local.remove("records");
     persist();
     close();
@@ -545,15 +587,9 @@ document.addEventListener("keydown", (e) => {
   }
 });
 async function refreshDevice() {
-  if (native) device = JSON.parse(Native.snapshot());
   if (ext) {
     const result = await chrome.storage.local.get("records");
     device.rows = RP.retain(result.records || []);
-  }
-  if (native && device.rest) {
-    device.rest = false;
-    showRest();
-    return;
   }
   draw();
 }
@@ -571,7 +607,6 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("backbutton", close);
 if (
   !ext &&
-  !native &&
   location.protocol.startsWith("http") &&
   "serviceWorker" in navigator
 )
